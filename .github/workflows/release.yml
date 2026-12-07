@@ -50,9 +50,18 @@ jobs:
           3. First launch: this build is not notarized by Apple, so macOS blocks it once. Open **System Settings → Privacy & Security** and click **Open Anyway**, or run \`xattr -dr com.apple.quarantine /Applications/SnowDesktop.app\`.
 
           NOTES
-          gh release create "$GITHUB_REF_NAME" \
-            "build/SnowDesktop-$VERSION.dmg" \
-            "build/SnowDesktop-$VERSION.dmg.sha256" \
-            --title "SnowDesktop $VERSION" \
-            --notes-file notes.md \
-            --generate-notes
+          # If the release was already created (e.g. drafted in the GitHub UI, which
+          # also creates the tag), attach the DMG to it; otherwise create it.
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" --clobber \
+              "build/SnowDesktop-$VERSION.dmg" \
+              "build/SnowDesktop-$VERSION.dmg.sha256"
+            gh release edit "$GITHUB_REF_NAME" --title "SnowDesktop $VERSION" --notes-file notes.md
+          else
+            gh release create "$GITHUB_REF_NAME" \
+              "build/SnowDesktop-$VERSION.dmg" \
+              "build/SnowDesktop-$VERSION.dmg.sha256" \
+              --title "SnowDesktop $VERSION" \
+              --notes-file notes.md \
+              --generate-notes
+          fi

@@ -43,7 +43,7 @@ The README has a file-by-file map under "How it works" and the tuning constants 
    git tag v1.2.3 && git push origin v1.2.3
    ```
 
-The Release workflow builds the universal DMG and publishes it as a GitHub Release. The tag must match the Info.plist version.
+The Release workflow builds the universal DMG and publishes it as a GitHub Release. The tag must match the Info.plist version. Creating the release (and tag) from the GitHub Releases page works too: the workflow attaches the DMG to it.
 
 ## License
 
