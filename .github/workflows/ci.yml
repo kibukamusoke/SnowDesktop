@@ -1,0 +1,23 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build app
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build SnowDesktop.app
+        run: ./build.sh
+      - name: Check the bundle
+        run: |
+          codesign --verify --verbose build/SnowDesktop.app
+          plutil -lint build/SnowDesktop.app/Contents/Info.plist

@@ -1,0 +1,58 @@
+name: Release
+
+# Push a tag like v1.2.0 and this builds the universal DMG and publishes it
+# as a GitHub Release. The tag must match CFBundleShortVersionString in
+# Resources/Info.plist.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  dmg:
+    name: Build and publish DMG
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag matches Info.plist
+        run: |
+          VERSION="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Resources/Info.plist)"
+          if [[ "v$VERSION" != "$GITHUB_REF_NAME" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match Info.plist version $VERSION"
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Build universal DMG
+        run: ./build.sh dmg
+
+      - name: Verify
+        run: |
+          DMG="build/SnowDesktop-$VERSION.dmg"
+          hdiutil verify "$DMG"
+          ARCHS="$(lipo -archs build/SnowDesktop.app/Contents/MacOS/SnowDesktop)"
+          echo "Architectures: $ARCHS"
+          [[ "$ARCHS" == *arm64* && "$ARCHS" == *x86_64* ]]
+          cd build && shasum -a 256 "SnowDesktop-$VERSION.dmg" | tee "SnowDesktop-$VERSION.dmg.sha256"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<NOTES
+          ## Install
+
+          1. Download **SnowDesktop-$VERSION.dmg** below (Apple Silicon and Intel, macOS 13+).
+          2. Open it and drag SnowDesktop onto Applications.
+          3. First launch: this build is not notarized by Apple, so macOS blocks it once. Open **System Settings → Privacy & Security** and click **Open Anyway**, or run \`xattr -dr com.apple.quarantine /Applications/SnowDesktop.app\`.
+
+          NOTES
+          gh release create "$GITHUB_REF_NAME" \
+            "build/SnowDesktop-$VERSION.dmg" \
+            "build/SnowDesktop-$VERSION.dmg.sha256" \
+            --title "SnowDesktop $VERSION" \
+            --notes-file notes.md \
+            --generate-notes
